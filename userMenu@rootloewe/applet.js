@@ -259,6 +259,7 @@ ClassicUserMenuApplet.prototype = {
 
         const userBox = new St.BoxLayout({
             style_class: "user-box",
+            style: "spacing: 12px;",
             reactive: false,
             vertical: false
         });
