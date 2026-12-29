@@ -34,6 +34,7 @@ This applet uses Cinnamon’s JavaScript applet APIs and GJS libraries. It is in
 ## Features
 
 - Show or hide the user’s name and avatar in the panel
+- Display icons from the active icon theme in color
 - Optionally use a custom icon and label
 - Adjust the panel menu icon size
 - Adjust application icon sizes in the menu
