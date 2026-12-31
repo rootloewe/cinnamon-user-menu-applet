@@ -11,6 +11,7 @@ const Gio = imports.gi.Gio;
 const GLib = imports.gi.GLib;
 const Gtk = imports.gi.Gtk;
 const Gettext = imports.gettext;
+
 const UUID = "userMenu@rootloewe";
 
 Gettext.bindtextdomain("cinnamon", "/usr/share/locale");
@@ -89,22 +90,18 @@ ClassicUserMenuApplet.prototype = {
             .get_user(GLib.get_user_name());
 
         this._userChangedId = this._user.connect("changed", () => {
-            if (this._panelAvatar) {
-                this._panelAvatar.update();
-            }
-
-            if (this._panelLabel) {
-                this._panelLabel.set_text(this._getPanelLabelText());
-            }
-
-            if (this._userIcon) {
-                this._userIcon.update();
-            }
-
-            if (this.userLabel) {
-                this.userLabel.set_text(this._getDisplayName());
-            }
+            this._updateUserWidgets();
         });
+
+        // Avatar nach dem Laden des AccountsService-Benutzers aktualisieren.
+        this._userLoadedId = this._user.connect(
+            "notify::is-loaded",
+            () => {
+                if (this._user.is_loaded) {
+                    this._updateUserWidgets();
+                }
+            }
+        );
 
         this.actor.add_style_class_name("classicmenu-applet");
         this.actor.set_track_hover(true);
@@ -160,6 +157,29 @@ ClassicUserMenuApplet.prototype = {
         );
 
         this._rebuild();
+
+        // Falls AccountsService den Benutzer schon geladen hat, sofort auffrischen.
+        if (this._user.is_loaded) {
+            this._updateUserWidgets();
+        }
+    },
+
+    _updateUserWidgets: function () {
+        if (this._panelAvatar) {
+            this._panelAvatar.update();
+        }
+
+        if (this._panelLabel) {
+            this._panelLabel.set_text(this._getPanelLabelText());
+        }
+
+        if (this._userIcon) {
+            this._userIcon.update();
+        }
+
+        if (this.userLabel) {
+            this.userLabel.set_text(this._getDisplayName());
+        }
     },
 
     _getDisplayName: function () {
@@ -167,9 +187,14 @@ ClassicUserMenuApplet.prototype = {
     },
 
     _getPanelLabelText: function () {
-        if (this.useCustomIcon && this.customLabel && this.customLabel.trim().length > 0) {
+        if (
+            this.useCustomIcon &&
+            this.customLabel &&
+            this.customLabel.trim().length > 0
+        ) {
             return this.customLabel.trim();
         }
+
         return this._getDisplayName();
     },
 
@@ -229,7 +254,8 @@ ClassicUserMenuApplet.prototype = {
         }
 
         const hasCustomLabel = this.useCustomIcon &&
-            this.customLabel && this.customLabel.trim().length > 0;
+            this.customLabel &&
+            this.customLabel.trim().length > 0;
 
         if (this.showUserName || hasCustomLabel) {
             this._panelLabel = new St.Label({
@@ -244,6 +270,12 @@ ClassicUserMenuApplet.prototype = {
         this.bar.add_actor(this.button);
 
         this._buildMenu();
+
+        // Avatar-Widgets wurden neu erstellt; nachladen, falls der Benutzer
+        // bereits geladen ist.
+        if (this._user.is_loaded) {
+            this._updateUserWidgets();
+        }
     },
 
     _buildMenu: function () {
@@ -299,14 +331,15 @@ ClassicUserMenuApplet.prototype = {
         this._fillItem(_("Switch User"), "system-switch-user", () => {
             Util.spawnCommandLine("dm-tool switch-to-greeter");
         });
-        
+
         this._fillItem(_("Restart"), "system-reboot", () => {
             Util.spawnCommandLine("systemctl reboot");
         });
 
         this._fillItem(_("Log Out"), "system-log-out", () => {
             Util.spawnCommandLine(
-                "cinnamon-session-quit --logout --no-prompt");
+                "cinnamon-session-quit --logout --no-prompt"
+            );
         });
 
         this.menu.addMenuItem(
@@ -366,8 +399,19 @@ ClassicUserMenuApplet.prototype = {
             this._userChangedId = null;
         }
 
+        if (this._user && this._userLoadedId) {
+            this._user.disconnect(this._userLoadedId);
+            this._userLoadedId = null;
+        }
+
         this.settings.finalize();
         this._destroyMenu();
+
+        if (this.bar) {
+            this.actor.remove_actor(this.bar);
+            this.bar.destroy();
+            this.bar = null;
+        }
     }
 };
 
